@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CCQ - Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="/auth.js"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex items-center justify-center" x-data="authPage()" x-init="checkToken()">
+    <div class="w-full max-w-md px-6">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-emerald-400">CCQ</h1>
+            <p class="text-sm text-gray-400 mt-1">Crypto-Coin Quant Trading System</p>
+        </div>
+
+        <div class="bg-gray-800 rounded-lg p-6 border border-gray-700">
+            <!-- Tab Toggle -->
+            <div class="flex mb-6 bg-gray-700/50 rounded-lg p-1">
+                <button @click="mode = 'login'"
+                    :class="mode === 'login' ? 'bg-gray-600 text-white' : 'text-gray-400'"
+                    class="flex-1 py-2 text-sm font-medium rounded-md transition-colors">
+                    Login
+                </button>
+                <button @click="mode = 'register'"
+                    :class="mode === 'register' ? 'bg-gray-600 text-white' : 'text-gray-400'"
+                    class="flex-1 py-2 text-sm font-medium rounded-md transition-colors">
+                    Register
+                </button>
+            </div>
+
+            <!-- Error Message -->
+            <div x-show="error" x-transition class="mb-4 p-3 bg-red-900/50 border border-red-700 rounded-lg text-sm text-red-300" x-text="error"></div>
+
+            <!-- Form -->
+            <form @submit.prevent="submit()" class="space-y-4">
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Username</label>
+                    <input x-model="username" type="text" required minlength="3" maxlength="32"
+                        class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-gray-100 focus:outline-none focus:border-emerald-500 text-sm"
+                        placeholder="Enter username">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 uppercase tracking-wider mb-1">Password</label>
+                    <input x-model="password" type="password" required minlength="6" maxlength="128"
+                        class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-gray-100 focus:outline-none focus:border-emerald-500 text-sm"
+                        placeholder="Enter password">
+                </div>
+
+                <button type="submit" :disabled="loading"
+                    class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-600 rounded-lg text-sm font-medium transition-colors">
+                    <span x-show="!loading" x-text="mode === 'login' ? 'Sign In' : 'Create Account'"></span>
+                    <span x-show="loading">Processing...</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    function authPage() {
+        return {
+            mode: 'login',
+            username: '',
+            password: '',
+            error: '',
+            loading: false,
+
+            checkToken() {
+                const token = getToken();
+                if (token) {
+                    // Verify token is still valid
+                    fetch('/api/auth/me', {
+                        headers: { 'Authorization': `Bearer ${token}` }
+                    }).then(res => {
+                        if (res.ok) window.location.href = '/';
+                    });
+                }
+            },
+
+            async submit() {
+                this.error = '';
+                this.loading = true;
+                try {
+                    const endpoint = this.mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+                    const res = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: this.username, password: this.password }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.error = data.detail || 'Request failed';
+                        return;
+                    }
+                    setToken(data.token);
+                    setUser({ username: data.username });
+                    window.location.href = '/';
+                } catch (e) {
+                    this.error = 'Network error: ' + e.message;
+                } finally {
+                    this.loading = false;
+                }
+            },
+        };
+    }
+    </script>
+</body>
+</html>
